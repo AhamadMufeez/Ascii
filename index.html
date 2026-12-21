@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCII MOTION — Every frame. Every pixel. Reimagined.</title>
+<meta name="description" content="Convert any video into real-time ASCII art, entirely in your browser. Nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101011'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='18' font-weight='700' fill='%233ddc84' text-anchor='middle'%3E%23%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top" id="top">
+  <a class="logo" href="#top" aria-label="ASCII MOTION home"><span class="mark">#</span>ASCII MOTION</a>
+  <span class="tag">Every frame. Every pixel. Reimagined.</span>
+  <nav>
+    <a href="#top">Home</a>
+    <a href="#docs">Documentation</a>
+    <!-- Replace YOUR-USERNAME with your GitHub username after you publish the repo -->
+    <a href="https://github.com/YOUR-USERNAME/ASCII-MOTION" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+</header>
+
+<main class="workspace">
+  <section class="player" id="player" aria-label="Preview">
+    <div class="stage" id="stage">
+      <div class="drop" id="drop" role="button" tabindex="0" aria-label="Choose a video file">
+        <div class="drop-glyph" aria-hidden="true">▓▒░</div>
+        <h1>Drop a video here</h1>
+        <p>or click to choose a file. MP4, WebM or MOV, depending on your browser.</p>
+        <p class="fine">Your video is processed on this device and never uploaded.</p>
+      </div>
+      <canvas id="out" hidden></canvas>
+      <video id="video" playsinline preload="auto"></video>
+      <div class="badge" id="badge" hidden></div>
+      <div class="loading" id="loading" hidden>
+        <span id="loadText">Loading…</span>
+        <div class="bar"><i id="barFill"></i></div>
+      </div>
+      <div class="dragmask" id="dragmask" hidden>Release to load this video</div>
+    </div>
+    <div class="toolbar" id="toolbar">
+      <button id="btnPlay" class="primary" disabled aria-label="Play">▶ Play</button>
+      <button id="btnStop" disabled aria-label="Stop">■</button>
+      <span class="time" id="tCur">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1" disabled aria-label="Seek">
+      <span class="time" id="tDur">0:00</span>
+      <button id="btnMute" disabled aria-label="Mute">Vol</button>
+      <input type="range" id="vol" min="0" max="1" step="0.01" value="1" aria-label="Volume" class="volrange">
+      <select id="speed" aria-label="Playback speed" disabled>
+        <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+      </select>
+      <button id="btnFs" aria-label="Fullscreen">Fullscreen</button>
+    </div>
+    <input type="file" id="file" accept="video/*,.mp4,.webm,.mov,.m4v,.ogv" hidden>
+  </section>
+
+  <aside class="panel" aria-label="Settings">
+    <section>
+      <h2>Video</h2>
+      <div id="metaEmpty" class="muted">No video loaded.</div>
+      <dl id="meta" class="meta" hidden>
+        <dt>File</dt><dd id="mName"></dd>
+        <dt>Size</dt><dd id="mSize"></dd>
+        <dt>Dimensions</dt><dd id="mDim"></dd>
+        <dt>Duration</dt><dd id="mDur"></dd>
+      </dl>
+      <div class="btnrow">
+        <button id="btnReplace">Replace</button>
+        <button id="btnRemove" disabled>Remove</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Rendering</h2>
+      <label class="row"><span>Mode</span>
+        <select id="mode" data-s="mode">
+          <option value="mono">Monochrome</option>
+          <option value="green">Green terminal</option>
+          <option value="color">Coloured</option>
+          <option value="inverted">Inverted</option>
+          <option value="custom">Custom theme</option>
+        </select></label>
+      <label class="row"><span>Characters</span>
+        <select id="set" data-s="set">
+          <option value="standard">Standard</option>
+          <option value="detailed">Detailed</option>
+          <option value="minimal">Minimal</option>
+          <option value="blocks">Blocks</option>
+          <option value="custom">Custom</option>
+        </select></label>
+      <label class="row" id="customRow" hidden><span>Your set</span>
+        <input type="text" id="customChars" data-s="custom" placeholder="Densest to lightest, e.g. @#:." maxlength="64" autocomplete="off" spellcheck="false"></label>
+      <label class="check"><input type="checkbox" id="reverse" data-s="reverse" checked> Reverse brightness mapping</label>
+      <p class="hint">Off: dark pixels get dense characters (best on light backgrounds). On: bright pixels get dense characters (best on dark backgrounds).</p>
+    </section>
+
+    <section>
+      <h2>Resolution</h2>
+      <div class="presets" id="presets">
+        <button data-preset="low">Low</button><button data-preset="balanced" class="on">Balanced</button>
+        <button data-preset="high">High</button><button data-preset="ultra">Ultra</button>
+      </div>
+      <label class="row"><span>Columns</span><output></output>
+        <input type="range" id="cols" data-s="cols" min="20" max="320" step="1" value="110"></label>
+      <label class="row"><span>Output scale</span><output></output>
+        <input type="range" id="outScale" data-s="outScale" min="0.5" max="3" step="0.25" value="1"></label>
+    </section>
+
+    <section>
+      <h2>Type</h2>
+      <label class="row"><span>Font size</span><output></output>
+        <input type="range" id="font" data-s="font" min="6" max="24" step="1" value="10"></label>
+      <label class="row"><span>Character spacing</span><output></output>
+        <input type="range" id="spacing" data-s="spacing" min="-2" max="8" step="0.5" value="0"></label>
+      <label class="row"><span>Line spacing</span><output></output>
+        <input type="range" id="lineH" data-s="lineH" min="0.6" max="2" step="0.05" value="1"></label>
+      <label class="row"><span>Character density</span><output></output>
+        <input type="range" id="density" data-s="density" min="0.4" max="2.5" step="0.05" value="1"></label>
+    </section>
+
+    <section>
+      <h2>Image</h2>
+      <label class="row"><span>Brightness</span><output></output>
+        <input type="range" id="bright" data-s="bright" min="-100" max="100" step="1" value="0"></label>
+      <label class="row"><span>Contrast</span><output></output>
+        <input type="range" id="contrast" data-s="contrast" min="-90" max="150" step="1" value="0"></label>
+      <label class="row"><span>Saturation</span><output></output>
+        <input type="range" id="sat" data-s="sat" min="0" max="300" step="5" value="100"></label>
+    </section>
+
+    <section>
+      <h2>Custom colours</h2>
+      <div class="colors">
+        <label>Foreground <input type="color" id="fg" data-s="fg" value="#ffffff"></label>
+        <label>Background <input type="color" id="bg" data-s="bg" value="#000000"></label>
+      </div>
+      <p class="hint" id="colorHint">Choose “Custom theme” as the mode to use these.</p>
+    </section>
+
+    <section>
+      <h2>Export</h2>
+      <div class="btnrow wrap">
+        <button id="btnPng" disabled>Frame as PNG</button>
+        <button id="btnTxt" disabled>Frame as text</button>
+      </div>
+      <button id="btnRec" class="wide" disabled>● Record playback</button>
+      <p class="hint" id="recHint">Recording captures the ASCII canvas and, where the browser allows, the audio. Size settings lock while recording.</p>
+    </section>
+  </aside>
+</main>
+
+<p id="notice" role="status" aria-live="polite" hidden></p>
+
+<section class="docs" id="docs">
+  <h2>Documentation</h2>
+  <div class="docgrid">
+    <div>
+      <h3>How it works</h3>
+      <p>Each time the video shows a new frame, ASCII MOTION draws it onto a tiny hidden canvas (one pixel per character), reads the pixels, computes brightness as 0.299R + 0.587G + 0.114B, and picks a character from the selected set. The result is painted on the preview canvas, so audio and picture stay locked to the video's own clock.</p>
+      <h3>Performance</h3>
+      <p>If a frame takes too long to render, the column count is lowered automatically (a badge shows this) and restored when the device keeps up. Lower the columns or output scale for large videos.</p>
+    </div>
+    <div>
+      <h3>Shortcuts</h3>
+      <p><kbd>Space</kbd> play/pause · <kbd>←</kbd> <kbd>→</kbd> seek 5 s · <kbd>M</kbd> mute · <kbd>F</kbd> fullscreen</p>
+      <h3>Exports</h3>
+      <p>PNG and text save the frame on screen. Recording saves a WebM or MP4 file, depending on the browser. Safari and some mobile browsers can't record audio or canvas; the app says so when that's the case.</p>
+      <h3>Supported files</h3>
+      <p>Whatever your browser can decode. MP4 (H.264) and WebM work almost everywhere; MOV works when the codec inside is supported.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>Processed entirely in your browser. Videos are never uploaded.</span>
+  <span>© 2026 ASCII MOTION · MIT License</span>
+</footer>
+<script src="script.js"></script>
+</body>
+</html>
